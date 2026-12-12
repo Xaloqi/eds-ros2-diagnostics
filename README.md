@@ -77,7 +77,7 @@ which is what `scripts/container_test.sh` does.
 | Transition | What happens |
 |---|---|
 | configure | loads the descriptions, opens one ISO-TP socket per ECU, sends `3E 00` and expects `7E 00`, compares `19 0A` with the description's DTC list (warnings only), creates `/diagnostics` and `~/read_did` |
-| activate | starts polling and publishing |
+| activate | starts polling and publishing; every cycle starts with `22 F1 86` (see [Two clients on one bus](#two-clients-on-one-bus)) |
 | deactivate | stops polling; sockets stay open |
 | cleanup / shutdown | closes the sockets |
 
@@ -137,7 +137,8 @@ requests, and the integration test checks every request frame the bridge put
 on the bus.
 
 The bridge never changes the diagnostic session. It stays in the default
-session, so it never needs a `3E 80` keep-alive and sends none. `configure`
+session, so it never needs a `3E 80` keep-alive and sends none. (`22 F1 86`
+only reads which session the ECU is in.) `configure`
 sends `3E 00` (not `3E 80`), because `3E 80` asks the ECU not to answer.
 
 There is no write service and none is planned in this package. Writes on an
@@ -156,13 +157,39 @@ deactivated.
 
 Two consequences:
 
-- **The bridge keeps another tester's session alive.** Every request restarts
-  the ECU's S3 timer, so while the bridge polls, a non-default session that
-  another tester opened does not time out. The integration test showed this.
-  Deactivate the bridge when a tester finishes, or let the tester return the
-  ECU to the default session (`10 01`) itself.
+- **The bridge does not keep another tester's session alive.** On CAN every
+  request, whoever sent it, restarts the ECU's S3 timer (all requests have the
+  same source; EDS `core/uds_server.c:278`). A tester that opened an extended
+  session (`10 03`) and walked away would therefore never time out while the
+  bridge polled. So every poll cycle starts with `22 F1 86`
+  (ActiveDiagnosticSession, which the EDS stack serves in every session
+  without SecurityAccess; it is `served_by: stack` in the description):
+  - default session (`01`): the bridge polls as usual;
+  - any other session: the bridge sends **nothing else**, publishes the ECU as
+    `WARN` with the message `ECU in extended session: another tester is
+    active, polling paused` (`comm: paused_other_tester`, `session: 0x03`;
+    its DTC statuses go `STALE`), and does not look again for **S3 + 1 s**
+    (S3 from the description's `s3_server_timeout_ms`; 6 s when the description
+    has none). The check itself is a request and restarts S3 once, so an
+    abandoned session ends at most S3 after the bridge's last check, and the
+    next check, one back-off period after that, finds the default session and
+    resumes. From the tester's last request to the bridge polling again takes
+    at most S3 + one back-off period plus one poll period (12 s measured, 11 s + 1 s,
+for the example ECU).
+  - `~/read_did` is refused with the same message while the pause lasts.
+
+  A tester that is still working keeps its session; it sees one extra
+  `22 F1 86` per back-off period, which is harmless. The bridge's one request
+  per period does extend the session by one S3. `configure` still sends `3E 00`
+  once without looking first.
 - Two bridges on one bus must not serve the same ECU. One bridge rejects two
   descriptions with the same request/response pair.
+
+On CAN there is one session per ECU, not one per tester, so the ECU cannot
+tell the bridge's requests from the workshop tester's. A per-tester S3 would
+be a change in EDS (design question for March: [Xaloqi/EDS#757](https://github.com/Xaloqi/EDS/issues/757)). A DoIP ECU in EDS does keep one source
+per connection; the bridge is CAN only in 0.1, but it also pauses on NRC 0x21,
+which that ECU sends to a source that does not own the session.
 
 ## Bus load
 
@@ -172,12 +199,13 @@ integration test (Humble and Jazzy gave the same numbers):
 
 | Configuration | Frames/s per ECU | Share of 500 kbit/s |
 |---|---|---|
-| **defaults**: `19 02` once per second, no data DIDs | **2.0** | ≤ 0.06 % |
-| + the example's 5 live DIDs once per second (2 requests of ≤ 3 DIDs) | **9.0** | ≤ 0.25 % |
+| **defaults**: `22 F1 86` + `19 02` once per second, no data DIDs | **4.0** | ≤ 0.11 % |
+| + the example's 5 live DIDs once per second (2 requests of ≤ 3 DIDs; one `22 F1 86` per cycle) | **11.0** | ≤ 0.30 % |
 
 The share uses at most 135 bits per frame (8 data bytes, worst-case bit
-stuffing, interframe space). At the defaults, 30 joints come to 60 frames/s
-(≤ 1.7 % of a 500 kbit/s bus); with five DIDs each, 270 frames/s (≤ 7.3 %).
+stuffing, interframe space). At the defaults, 30 joints come to 120 frames/s
+(≤ 3.3 % of a 500 kbit/s bus); with five DIDs each, 330 frames/s (≤ 8.9 %). The
+session check is two of those frames per cycle.
 
 Not measured, computed: each `19 02` answer stays one frame up to one listed
 DTC; with n ≥ 2 DTCs it becomes a multi-frame answer (2 DTCs: 4 frames per
@@ -212,10 +240,14 @@ docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v /path/to/build/zephyr:/
 
 The integration test starts the ECU, checks OK with no DTC, measures the bus
 load, waits for the ECU's simulated over-temperature fault (56 s after boot)
-and expects ERROR. It then heals the fault and expects OK. The heal is done
-by the **test harness** while the bridge is deactivated (`10 03`, `85 02`,
-`14 FF FF FF`, a `3E 80` keep-alive): the bridge itself cannot send those.
-Finally it lets the session time out and expects ERROR again. CI runs all of
+and expects ERROR. It then plays **another tester**: the **test harness**
+(not the bridge, which cannot send these) clears the fault while the bridge is
+deactivated (`10 03`, `85 02`, `14 FF FF FF`) and keeps the session with
+`3E 80`. The bridge is activated and must publish WARN "polling paused", send
+nothing but `22 F1 86` (at most one per back-off period), and its DTC statuses
+must go STALE. The harness then leaves without `10 01` while the bridge keeps
+running; within S3 + one back-off period the session must time out, the fault
+must come back and the bridge must publish ERROR again. CI runs all of
 this on Humble and Jazzy (`.github/workflows/ci.yml`), on GitHub's standard
 hosted runners.
 

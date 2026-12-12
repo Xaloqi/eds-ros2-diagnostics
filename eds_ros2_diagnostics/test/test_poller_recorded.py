@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Xaloqi
 """The poller on frames recorded from EDS native_sim ECUs (fixtures/recorded_frames.json)."""
+import pytest
+
 from conftest import ReplayTransport, recorded, recorded_phase
+from eds_ros2_diagnostics.allowlist import is_allowed
 from eds_ros2_diagnostics import dtc as d
 from eds_ros2_diagnostics.poller import EcuPoller
-from eds_ros2_diagnostics.uds import UdsClient
+from eds_ros2_diagnostics.uds import UdsClient, UdsError
 
 ROBOT = "robot_joint_controller_ecu"
 
@@ -144,7 +147,7 @@ def test_read_did_service_path(robot):
     assert raw.decode() == "XALOQIROBOT000001"
     # 0xF190 has no encoding in the description (EDS#749): opaque hex bytes.
     assert values == [("did.RobotSerialNumber", "58 41 4C 4F 51 49 52 4F 42 4F 54 30 30 30 30 30 31")]
-    assert tr.sent == ["22F190"]
+    assert tr.sent == ["22F186", "22F190"]       # the session check, then the read
 
 
 def test_level_mapping_configurable(robot):
@@ -162,3 +165,123 @@ def test_states():
     assert d.state(0x50) == "not_tested"
     assert d.state(0x00) == "passed"
     assert d.LevelMap().level(0x28) == d.WARN and d.LevelMap().level(0x20) == d.OK
+
+
+# -- another tester's session: 22 F1 86 first, nothing else while it lasts ------
+
+OTHER = recorded_phase(ROBOT, "other_tester")        # 22F186 -> 62F18603
+BOOT = recorded(ROBOT, "boot")                        # 22F186 -> 62F18601, 1902AF, ...
+
+
+class Mono:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+def make_mono(desc, table, **kw):
+    mono = Mono()
+    p, tr = make(desc, table, clock_mono=mono, **kw)
+    return p, tr, mono
+
+
+def test_cycle_starts_with_the_session_check_once(robot):
+    p, tr, _ = make_mono(robot, BOOT, data_dids=[0xA000, 0xA001, 0xA002, 0xA003, 0xA004])
+    p.poll()
+    assert tr.sent == ["22F186", "22A000A001A002", "22A003A004", "1902AF"]
+    v = kv(p.reports()[0])
+    assert v["session"] == "0x01" and v["comm"] == "ok"
+
+
+def test_other_session_sends_only_the_check(robot):
+    table = dict(BOOT)
+    table.update(OTHER)
+    p, tr, mono = make_mono(robot, table, data_dids=[0xA000])
+    p.poll()
+    assert tr.sent == ["22F186"]
+    ecu = p.reports()[0]
+    assert ecu.level == d.WARN
+    assert ecu.message == "ECU in extended session: another tester is active, polling paused"
+    v = kv(ecu)
+    assert v["comm"] == "paused_other_tester" and v["session"] == "0x03"
+
+
+def test_pause_is_longer_than_s3(robot):
+    assert robot.s3_ms == 5000
+    p, tr, mono = make_mono(robot, dict(OTHER))
+    assert p.backoff_s > robot.s3_ms / 1000.0
+    p.poll()
+    mono.t += p.backoff_s - 0.01
+    p.poll()                       # still inside the pause: not even the check goes out
+    p.poll(dtcs=False)
+    assert tr.sent == ["22F186"]
+    mono.t += 0.02
+    p.poll()
+    assert tr.sent == ["22F186", "22F186"]
+
+
+def test_pause_without_s3_in_the_description_is_6_s(robot):
+    import dataclasses
+    p, _tr, _ = make_mono(dataclasses.replace(robot, s3_ms=0), dict(OTHER))
+    assert p.backoff_s == 6.0
+
+
+def test_resumes_when_the_session_has_timed_out(robot):
+    p, tr, mono = make_mono(robot, dict(OTHER))
+    p.poll()
+    assert p.reports()[0].level == d.WARN
+    tr.table.update(BOOT)                                  # S3 ran out: default again
+    mono.t += p.backoff_s + 0.01
+    p.poll()
+    assert tr.sent == ["22F186", "22F186", "1902AF"]
+    ecu = p.reports()[0]
+    assert ecu.level == d.OK and kv(ecu)["comm"] == "ok" and kv(ecu)["session"] == "0x01"
+
+
+def test_dtc_reports_are_stale_while_paused(robot):
+    p, tr, mono = make_mono(robot, recorded_phase(ROBOT, "fault"))
+    tr.table["22F186"] = "62F18601"
+    p.poll()
+    assert [r.level for r in p.reports()] == [d.ERROR, d.ERROR]
+    tr.table["22F186"] = "62F18603"
+    mono.t += 1.0
+    p.poll()
+    ecu, dtc = p.reports()
+    assert ecu.level == d.WARN and dtc.level == d.STALE
+
+
+def test_busy_nrc_pauses_too(robot):
+    p, tr, _ = make_mono(robot, {"22F186": "7F2221"})
+    p.poll()
+    assert tr.sent == ["22F186"]
+    ecu = p.reports()[0]
+    assert ecu.level == d.WARN and ecu.message.startswith("ECU busy (NRC 0x21): another tester is active")
+
+
+def test_no_answer_to_the_check_polls_nothing_else(robot):
+    p, tr, _ = make_mono(robot, dict(BOOT), data_dids=[0xA000])
+    tr.silent = True
+    p.poll()
+    assert tr.sent == ["22F186"]
+    ecu = p.reports()[0]
+    assert ecu.level == d.STALE and kv(ecu)["comm"] == "no_response"
+
+
+def test_read_did_service_is_refused_while_paused(robot):
+    p, tr, mono = make_mono(robot, {**BOOT, **OTHER})
+    p.poll()
+    with pytest.raises(UdsError, match="another tester is active"):
+        p.read_did(0xF190)
+    assert tr.sent == ["22F186"]
+    tr.table.update(BOOT)
+    mono.t += p.backoff_s + 0.01
+    raw, _values = p.read_did(0xF190)                       # the check, then the read
+    assert tr.sent == ["22F186", "22F186", "22F190"] and raw
+
+
+def test_poll_only_sends_allowlisted_requests(robot):
+    p, tr, _ = make_mono(robot, BOOT, data_dids=[0xA000, 0xA001, 0xA002])
+    p.poll()
+    assert all(is_allowed(bytes.fromhex(r)) for r in tr.sent)

@@ -16,6 +16,11 @@ from typing import Callable, List, Optional, Protocol, Sequence
 from .allowlist import check_request
 
 NRC_RESPONSE_PENDING = 0x78
+NRC_BUSY_REPEAT_REQUEST = 0x21
+
+#: ActiveDiagnosticSession: served by the EDS stack in every session, no
+#: SecurityAccess (core/uds_services/service_0x22.c, core/uds_core_dids.c).
+DID_ACTIVE_SESSION = 0xF186
 
 NRC_NAMES = {
     0x10: "generalReject",
@@ -111,6 +116,14 @@ class UdsClient:
         req = bytes([0x22]) + b"".join(d.to_bytes(2, "big") for d in dids)
         first = dids[0].to_bytes(2, "big")
         return self.request(req, lambda r: r[1:3] == first)[1:]
+
+    def read_active_session(self) -> int:
+        """22 F1 86: the session type as 10 numbers it (01 default, 02
+        programming, 03 extended, 04 safety system). Readable in any session."""
+        body = self.read_dids([DID_ACTIVE_SESSION])
+        if len(body) != 3:
+            raise UdsError(f"22 F1 86: expected 1 data byte, got {max(0, len(body) - 2)}")
+        return body[2]
 
     def read_dtc_by_status_mask(self, mask: int) -> bytes:
         return self.request(bytes([0x19, 0x02, mask & 0xFF]),

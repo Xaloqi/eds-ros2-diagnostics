@@ -5,7 +5,9 @@
 configure   load the descriptions, open one kernel ISO-TP socket per ECU,
             check each ECU answers TesterPresent (3E 00), compare 19 0A with
             the description (warnings only)
-activate    start polling and publishing
+activate    start polling and publishing; every cycle starts with 22 F1 86 and
+            sends nothing else while another tester has the ECU in a
+            non-default session
 deactivate  stop polling (the sockets stay open)
 cleanup     close the sockets
 """
@@ -226,11 +228,12 @@ class EdsDiagnosticsNode(Node):
             publish = False
             for i, p in enumerate(self._pollers):
                 now = time.monotonic()
-                if now >= next_did[i]:
-                    p.poll_dids()
+                due_did = now >= next_did[i]
+                due_dtc = now >= next_dtc[i]
+                p.poll(dtcs=due_dtc, dids=due_did)     # 22 F1 86 first; nothing else in another tester's session
+                if due_did:
                     next_did[i] = max(next_did[i] + did_period, now)
-                if now >= next_dtc[i]:
-                    p.poll_dtcs()
+                if due_dtc:
                     next_dtc[i] = max(next_dtc[i] + dtc_period, now)
                     publish = True
             if publish and self._pub is not None and not self._stop.is_set():

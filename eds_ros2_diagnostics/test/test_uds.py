@@ -83,3 +83,19 @@ def test_split_did_response():
         split_did_response(body, [0xA000, 0xA002], [4, 2])
     with pytest.raises(ValueError):
         split_did_response(body + b"\x00", [0xA000, 0xA001, 0xA002], [4, 2, 2])
+
+
+def test_read_active_session():
+    clock = _Clock()
+    tr = _Scripted(clock, [(0.001, bytes.fromhex("62F18603"))])
+    c = UdsClient(tr, 25, 5000, clock=clock)
+    assert c.read_active_session() == 0x03
+    assert tr.sent == [bytes.fromhex("22F186")]
+
+
+def test_read_active_session_wrong_length():
+    clock = _Clock()
+    tr = _Scripted(clock, [(0.001, bytes.fromhex("62F1860102"))])
+    c = UdsClient(tr, 25, 5000, clock=clock)
+    with pytest.raises(Exception, match="expected 1 data byte"):
+        c.read_active_session()

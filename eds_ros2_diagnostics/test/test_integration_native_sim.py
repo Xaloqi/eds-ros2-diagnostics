@@ -15,13 +15,18 @@ Sequence (about 90 s, the ECU's fault sets 56 s after boot):
   B  reconfigured with the example's five live DIDs: values published;
      frames/s measured for 10 s; read_did service answers
   C  the ECU's simulated over-temperature sets DTC 0xA00101: ERROR
-  D  heal: the bridge is deactivated (it owns the request/response pair while
-     active), the TEST HARNESS, not the bridge, sends 10 03, 85 02,
-     14 FF FF FF and keeps the session with 3E 80 frames; the bridge is
-     activated again and publishes OK (DTC not present)
-  E  the harness stops its keep-alive and the bridge is inactive for longer
-     than S3 (the bridge's polling would restart the ECU's S3 timer); the
-     session times out, DTC setting is on again, the DTC comes back: ERROR
+  D  another tester: the bridge is deactivated, the TEST HARNESS, not the
+     bridge, sends 10 03, 85 02, 14 FF FF FF (DTC cleared, DTC setting off)
+     and keeps the session with 3E 80 frames; the bridge is activated again
+     and, while the harness holds the session, publishes WARN "polling
+     paused", sends nothing but 22 F1 86 (one per back-off period) and
+     reports the session as extended
+  E  the harness leaves (stops its 3E 80 frames) while the bridge keeps
+     running: the session times out after S3, the bridge's next 22 F1 86
+     reads the default session, polling resumes and the DTC (DTC setting is
+     on again) is ERROR, within S3 + one back-off period of the harness's
+     last request. Without the guard it never came back, because the
+     bridge's own polling restarted S3 for ever.
 """
 
 from __future__ import annotations
@@ -61,6 +66,9 @@ DESC = str(Path(__file__).resolve().parent.parent / "config" /
 ECU_STATUS = "eds/RobotJointController"
 DTC_STATUS = "eds/RobotJointController/dtc/0xA00101"
 REQ, RSP = 0x7E0, 0x7E8
+S3_S = 5.0          # s3_server_timeout_ms of the description
+BACKOFF_S = 6.0     # the bridge's pause: S3 + 1 s
+SLACK_S = 3.0       # poll loop, ISO-TP and scheduling
 LIVE_DIDS = ["Axis0Position", "Axis0Velocity", "Axis0Torque", "Axis0MotorTemperature",
              "Axis0StatusBitmask"]
 CAN_FRAME = struct.Struct("=IB3x8s")
@@ -178,6 +186,7 @@ class KeepAlive:
     def __init__(self, iface):
         self.sock = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
         self.sock.bind((iface,))
+        self.last_sent = time.monotonic()
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._run, daemon=True)
         self._t.start()
@@ -186,6 +195,7 @@ class KeepAlive:
         frame = CAN_FRAME.pack(REQ, 8, bytes([0x02, 0x3E, 0x80, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC]))
         while not self._stop.is_set():
             self.sock.send(frame)
+            self.last_sent = time.monotonic()
             self._stop.wait(1.5)
 
     def stop(self):
@@ -270,29 +280,42 @@ def test_inject_error_heal_ok():
         assert st.message == "1 DTC: 1 failing"
         result["fault_seen_s_after_boot"] = round(time.monotonic() - t_boot, 1)
 
-        # D: heal (harness while the bridge is inactive), keep the session alive
+        # D: another tester holds an extended session; the bridge pauses
         assert node.trigger_deactivate().name == "SUCCESS"
         assert node._state_machine.current_state[0] == LcState.PRIMARY_STATE_INACTIVE  # noqa: SLF001
         harness_heal(IFACE)
         keep = KeepAlive(IFACE)
         assert node.trigger_activate().name == "SUCCESS"
         t_act = time.monotonic()
-        st = listener.wait(ECU_STATUS, lambda s: s.level == DiagnosticStatus.OK, 5, since=t_act)
-        assert st.message == "no DTC"
-        st = listener.wait(DTC_STATUS, lambda s: kv(s)["state"] == "not_present", 5, since=t_act - 0.1)
-        assert st.level == DiagnosticStatus.OK
+        st = listener.wait(ECU_STATUS, lambda s: s.level == DiagnosticStatus.WARN, 5, since=t_act)
+        assert "another tester is active, polling paused" in st.message
+        assert "extended" in st.message
+        v = kv(st)
+        assert v["comm"] == "paused_other_tester" and v["session"] == "0x03"
+        listener.wait(DTC_STATUS, lambda s: s.level == DiagnosticStatus.STALE, 5, since=t_act)
+        time.sleep(1.0)
+        t0 = time.monotonic()
+        time.sleep(8.0)
+        win = bus.window(t0, t0 + 8.0)
+        ours = [p for _c, p in requests_in(win) if p[:2] != b"\x3e\x80"]
+        assert ours and all(p == b"\x22\xf1\x86" for p in ours), [p.hex() for p in ours]
+        assert len(ours) <= 2, [p.hex() for p in ours]        # one per back-off period
+        assert listener.get(ECU_STATUS, t0).level == DiagnosticStatus.WARN
 
-        # E: the bridge's own polling restarts the ECU's S3 timer (any request
-        # does), so it would hold the harness's extended session open. Stop
-        # the keep-alive AND the bridge for longer than S3 (5 s in the
-        # description); the session ends, DTC setting is on again, and the
-        # bridge sees the DTC come back.
+        # E: the harness leaves while the bridge keeps running
         keep.stop()
+        t_leave = keep.last_sent
         keep = None
-        assert node.trigger_deactivate().name == "SUCCESS"
-        time.sleep(6.5)
-        assert node.trigger_activate().name == "SUCCESS"
-        listener.wait(DTC_STATUS, lambda s: s.level == DiagnosticStatus.ERROR, 5)
+        bound = S3_S + BACKOFF_S + SLACK_S
+        st = listener.wait(DTC_STATUS, lambda s: s.level == DiagnosticStatus.ERROR,
+                           bound - (time.monotonic() - t_leave) + 1.0, since=t_leave)
+        resumed = time.monotonic() - t_leave
+        assert resumed <= bound, resumed
+        result["resumed_s_after_last_tester_request"] = round(resumed, 1)
+        listener.wait(ECU_STATUS, lambda s: s.level == DiagnosticStatus.ERROR, 3)
+        sessions = [f[2][4] for f in bus.window(t_act, time.monotonic())
+                    if f[1] == RSP and bytes(f[2][:4]) == b"\x04\x62\xf1\x86"]
+        assert sessions and sessions[0] == 0x03 and sessions[-1] == 0x01, sessions
 
         assert node.trigger_deactivate().name == "SUCCESS"
         assert node.trigger_cleanup().name == "SUCCESS"

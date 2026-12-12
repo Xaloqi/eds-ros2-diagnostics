@@ -50,6 +50,7 @@ class EcuDescription:
     can: CanAddressing
     p2_ms: int
     p2_star_ms: int
+    s3_ms: int = 0              # 0: the description does not say
     dids: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     dtcs: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     _did_by_name: Dict[str, int] = field(default_factory=dict)
@@ -144,6 +145,7 @@ def parse(doc: Dict[str, Any], path: str = "<memory>") -> EcuDescription:
         can=can,
         p2_ms=int(doc["timing"]["p2_server_max_ms"]),
         p2_star_ms=int(doc["timing"]["p2_star_server_max_ms"]),
+        s3_ms=int(doc["timing"].get("s3_server_timeout_ms", 0)),
     )
     for d in doc["dids"]:
         did = _hex(d["id"], "dids[].id")
