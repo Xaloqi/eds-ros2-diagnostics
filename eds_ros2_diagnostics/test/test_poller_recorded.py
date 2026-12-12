@@ -285,3 +285,34 @@ def test_poll_only_sends_allowlisted_requests(robot):
     p, tr, _ = make_mono(robot, BOOT, data_dids=[0xA000, 0xA001, 0xA002])
     p.poll()
     assert all(is_allowed(bytes.fromhex(r)) for r in tr.sent)
+
+
+# -- firmware older than EDS v1.34.0: no 0xF186 (#4) ---------------------------
+
+OLD_FIRMWARE = recorded_phase("robot_joint_controller_ecu_v1_33_1", "boot")   # 22F186 -> 7F2231
+
+
+def test_old_firmware_says_why_and_polls_nothing(robot):
+    p, tr, mono = make_mono(robot, dict(OLD_FIRMWARE), data_dids=[0xA003])
+    p.poll()
+    mono.t += 1.0
+    p.poll()
+    # The check only, every cycle: no 19 02 and no DID read without it (#3).
+    assert tr.sent == ["22F186", "22F186"]
+    ecu = p.reports()[0]
+    assert ecu.level == d.STALE
+    assert ecu.message == "ECU does not serve 0xF186: EDS firmware older than v1.34.0"
+    v = kv(ecu)
+    assert v["comm"] == "f186_not_served" and "session" not in v
+
+
+def test_old_firmware_read_did_names_the_cause(robot):
+    p, _tr, _ = make_mono(robot, dict(OLD_FIRMWARE))
+    with pytest.raises(UdsError, match="EDS firmware older than v1.34.0"):
+        p.read_did(0xA003)
+
+
+def test_other_nrc_on_the_check_keeps_the_generic_text(robot):
+    p, _tr, _ = make_mono(robot, {"22F186": "7F2222"})
+    p.poll()
+    assert kv(p.reports()[0])["comm"] == "negative_response 0x22"

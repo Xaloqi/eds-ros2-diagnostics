@@ -17,7 +17,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from . import dtc as dtcmod
 from .decode import decode, hex_bytes
 from .description import DescriptionError, EcuDescription
-from .uds import (NRC_BUSY_REPEAT_REQUEST, NegativeResponse, NoResponse, UdsClient, UdsError,
+from .uds import (NRC_BUSY_REPEAT_REQUEST, NRC_REQUEST_OUT_OF_RANGE, NegativeResponse, NoResponse, UdsClient, UdsError,
                   split_did_response)
 
 KeyValues = List[Tuple[str, str]]
@@ -37,6 +37,10 @@ def utc_now() -> str:
     t = _dt.datetime.now(_dt.timezone.utc)
     return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
 
+
+#: comm when 22 F1 86 answers NRC 0x31: EDS serves 0xF186 itself only from v1.34.0 (#4).
+COMM_F186_NOT_SERVED = "f186_not_served"
+F186_NOT_SERVED_TEXT = "ECU does not serve 0xF186: EDS firmware older than v1.34.0"
 
 @dataclass
 class Report:
@@ -171,6 +175,14 @@ class EcuPoller:
             except NegativeResponse as exc:
                 if exc.nrc == NRC_BUSY_REPEAT_REQUEST:      # a DoIP source that does not own the session
                     self._pause("ECU busy (NRC 0x21)", None)
+                elif exc.nrc == NRC_REQUEST_OUT_OF_RANGE:
+                    # Firmware older than EDS v1.34.0 has no 0xF186. Polling without the
+                    # check would bring back the session hold of #3, so nothing is polled.
+                    self._unpause()
+                    if self._comm != COMM_F186_NOT_SERVED:
+                        self._log(f"{self.ecu.name}: {F186_NOT_SERVED_TEXT}; not polling")
+                    self._session = None
+                    self._set_comm(False, COMM_F186_NOT_SERVED)
                 else:
                     self._unpause()
                     self._session = None
@@ -366,7 +378,11 @@ class EcuPoller:
         if not self.ecu.readable(did):
             raise DescriptionError(f"{self.ecu.name}: DID 0x{did:04X} is not readable")
         if not self.session_clear():
-            raise UdsError(self._pause_text if self._paused else f"{self.ecu.name}: {self._comm}")
+            if self._paused:
+                raise UdsError(self._pause_text)
+            if self._comm == COMM_F186_NOT_SERVED:
+                raise UdsError(f"{self.ecu.name}: {F186_NOT_SERVED_TEXT}")
+            raise UdsError(f"{self.ecu.name}: {self._comm}")
         data = self._read_chunk([did])[0]
         base = f"did.{self.ecu.did_name(did)}"
         return data, [(base + s, v) for s, v in decode(self.ecu.dids[did].get("encoding"), data)]
@@ -392,6 +408,9 @@ class EcuPoller:
         if self._paused:
             level = dtcmod.WARN
             message = self._pause_text
+        elif stale and self._comm == COMM_F186_NOT_SERVED:
+            level = dtcmod.STALE
+            message = F186_NOT_SERVED_TEXT
         elif stale:
             level = dtcmod.STALE
             since = f" since {self._last_ok_utc}" if self._last_ok_utc else ""

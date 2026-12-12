@@ -17,6 +17,7 @@ from .allowlist import check_request
 
 NRC_RESPONSE_PENDING = 0x78
 NRC_BUSY_REPEAT_REQUEST = 0x21
+NRC_REQUEST_OUT_OF_RANGE = 0x31
 
 #: ActiveDiagnosticSession: served by the EDS stack in every session, no
 #: SecurityAccess (core/uds_services/service_0x22.c, core/uds_core_dids.c).

@@ -31,7 +31,7 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 | `name` | `<prefix>/<ECU>`, prefix `eds` by default (parameter `status_prefix`). Example: `eds/RobotJointController` |
 | `hardware_id` | `<ECU>@<interface>:<request CAN ID>`. Example: `RobotJointController@can0:0x7E0` |
 | `level` | `WARN` while polling is paused because another tester has the ECU in a non-default session; `STALE` when the last poll got no valid answer; otherwise the highest level of the ECU's listed DTCs; `OK` with none |
-| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` · `ECU in extended session: another tester is active, polling paused` (session named `default`/`programming`/`extended`/`safety system`, or `session 0x<NN>`; `ECU busy (NRC 0x21): another tester is active, polling paused`) |
+| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` · `ECU does not serve 0xF186: EDS firmware older than v1.34.0` · `ECU in extended session: another tester is active, polling paused` (session named `default`/`programming`/`extended`/`safety system`, or `session 0x<NN>`; `ECU busy (NRC 0x21): another tester is active, polling paused`) |
 
 | Key | Value |
 |---|---|
@@ -40,7 +40,7 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 | `description.version` | `description_version`, e.g. `1.1.0` |
 | `description.generator` | `generator.name` + `generator.version`, e.g. `Xaloqi EDS codegen 1.34.0` |
 | `transport` | `<interface> <request ID>/<response ID>`, e.g. `can0 0x7E0/0x7E8` |
-| `comm` | `ok` · `no_response` · `negative_response 0x<NRC>` · `error <text>` (result of the last `19 02`, or of the `22 F1 86` check when that failed) · `paused_other_tester` (another tester's session; nothing but `22 F1 86` is sent) |
+| `comm` | `ok` · `no_response` · `negative_response 0x<NRC>` · `error <text>` (result of the last `19 02`, or of the `22 F1 86` check when that failed) · `paused_other_tester` (another tester's session; nothing but `22 F1 86` is sent) · `f186_not_served` (the ECU answered NRC 0x31 to `22 F1 86`: EDS firmware older than v1.34.0; nothing else is sent) |
 | `session` | the ECU's active session from the last `22 F1 86`: `0x01` default · `0x02` programming · `0x03` extended · `0x04` safety system. Absent before the first check and while the ECU does not answer it |
 | `last_poll_utc` | time of the last `19 02` |
 | `dtc.status_mask` | the mask sent in `19 02`, e.g. `0xAF` |
