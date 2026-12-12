@@ -1,0 +1,1159 @@
+{
+  "description_version": "1.1.0",
+  "dids": [
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "bits": [
+          {
+            "bit": 0,
+            "name": "CELL_OVERVOLTAGE"
+          },
+          {
+            "bit": 1,
+            "name": "CELL_UNDERVOLTAGE"
+          },
+          {
+            "bit": 2,
+            "name": "CELL_OVERTEMP_DISCHARGE"
+          },
+          {
+            "bit": 3,
+            "name": "CELL_OVERTEMP_CHARGE"
+          },
+          {
+            "bit": 4,
+            "name": "PACK_OVERCURRENT"
+          },
+          {
+            "bit": 5,
+            "name": "ISOLATION_FAULT"
+          },
+          {
+            "bit": 6,
+            "name": "CONTACTOR_WELD"
+          },
+          {
+            "bit": 7,
+            "name": "CURRENT_SENSOR_FAULT"
+          },
+          {
+            "bit": 8,
+            "name": "CAN_COMMUNICATION_LOSS"
+          },
+          {
+            "bit": 9,
+            "name": "INTERNAL_MCU_FAULT"
+          }
+        ],
+        "byte_order": "big",
+        "length": 2,
+        "type": "bitfield"
+      },
+      "id": "0xD900",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_FaultFlagsBitmask",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 4,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint32",
+        "unit": "Wh"
+      },
+      "id": "0xD901",
+      "length": 4,
+      "min_session": "extended",
+      "name": "BMS_FullChargeCapacity_Wh",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read",
+        "write"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
+      "id": "0xD910",
+      "length": 2,
+      "min_session": "extended",
+      "name": "BMS_OVThreshold_mV",
+      "read_security_level": 0,
+      "write_range": {
+        "max": 4350,
+        "min": 3800
+      },
+      "write_security_level": 1
+    },
+    {
+      "access": [
+        "read",
+        "write"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
+      "id": "0xD911",
+      "length": 2,
+      "min_session": "extended",
+      "name": "BMS_UVThreshold_mV",
+      "read_security_level": 0,
+      "write_range": {
+        "max": 3200,
+        "min": 2500
+      },
+      "write_security_level": 1
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 4,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint32",
+        "unit": "mV"
+      },
+      "id": "0xDB00",
+      "length": 4,
+      "min_session": "default",
+      "name": "BMS_PackVoltage_mV",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 100,
+        "type": "int16",
+        "unit": "mA"
+      },
+      "id": "0xDB01",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_PackCurrent_100mA",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 10,
+        "type": "int16",
+        "unit": "W"
+      },
+      "id": "0xDB02",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_PackPower_10W",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "bits": [
+          {
+            "bit": 0,
+            "name": "MAIN_POS_CLOSED"
+          },
+          {
+            "bit": 1,
+            "name": "MAIN_NEG_CLOSED"
+          },
+          {
+            "bit": 2,
+            "name": "PRECHARGE_CLOSED"
+          },
+          {
+            "bit": 3,
+            "name": "HV_INTERLOCK_OK"
+          },
+          {
+            "bit": 4,
+            "name": "WELD_DETECTED"
+          }
+        ],
+        "byte_order": "big",
+        "length": 1,
+        "type": "bitfield"
+      },
+      "id": "0xDB03",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_ContactorState",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "kOhm"
+      },
+      "id": "0xDB04",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_InsulationResistance_kOhm",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
+      "id": "0xDC01",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_CellGroup1_Voltage_mV",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "id": "0xDC02",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_CellGroup2_Voltage_mV",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "id": "0xDC03",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_CellGroup3_Voltage_mV",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "id": "0xDC04",
+      "length": 2,
+      "min_session": "default",
+      "name": "BMS_CellGroup4_Voltage_mV",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": -40,
+        "scale": 1,
+        "type": "uint8",
+        "unit": "degC"
+      },
+      "id": "0xDD00",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_MaxCellTemperature_degC",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": -40,
+        "scale": 1,
+        "type": "uint8",
+        "unit": "degC"
+      },
+      "id": "0xDD01",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_MinCellTemperature_degC",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": -40,
+        "scale": 1,
+        "type": "uint8",
+        "unit": "degC"
+      },
+      "id": "0xDD02",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_CoolantInletTemperature_degC",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": -40,
+        "scale": 1,
+        "type": "uint8",
+        "unit": "degC"
+      },
+      "id": "0xDD03",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_BMSBoardTemperature_degC",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": 0,
+        "scale": 0.4,
+        "type": "uint8",
+        "unit": "%"
+      },
+      "id": "0xDE00",
+      "length": 1,
+      "min_session": "default",
+      "name": "BMS_StateOfCharge_04pct",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "offset": 0,
+        "scale": 0.4,
+        "type": "uint8",
+        "unit": "%"
+      },
+      "id": "0xDE01",
+      "length": 1,
+      "min_session": "extended",
+      "name": "BMS_StateOfHealth_04pct",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "bits": [
+          {
+            "bit": 0,
+            "name": "PASSIVE_BALANCING_ACTIVE"
+          },
+          {
+            "bit": 1,
+            "name": "ACTIVE_BALANCING_ACTIVE"
+          },
+          {
+            "bit": 2,
+            "name": "INHIBITED_TEMPERATURE_LOW"
+          },
+          {
+            "bit": 3,
+            "name": "INHIBITED_CONTACTOR_OPEN"
+          }
+        ],
+        "byte_order": "big",
+        "length": 1,
+        "type": "bitfield"
+      },
+      "id": "0xDE02",
+      "length": 1,
+      "min_session": "extended",
+      "name": "BMS_BalancingStateBitmask",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "byte_order": "big",
+        "length": 1,
+        "type": "enum",
+        "values": [
+          {
+            "name": "default",
+            "value": 1
+          },
+          {
+            "name": "programming",
+            "value": 2
+          },
+          {
+            "name": "extended",
+            "value": 3
+          }
+        ]
+      },
+      "id": "0xF186",
+      "length": 1,
+      "min_session": "default",
+      "name": "ActiveDiagnosticSession",
+      "read_security_level": 0,
+      "served_by": "stack"
+    },
+    {
+      "access": [
+        "read",
+        "write"
+      ],
+      "id": "0xF187",
+      "length": 11,
+      "min_session": "extended",
+      "name": "VehicleManufacturerSparePartNumber",
+      "read_security_level": 0,
+      "write_security_level": 1
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "fields": [
+          {
+            "byte_offset": 0,
+            "byte_order": "big",
+            "length": 1,
+            "name": "Major",
+            "offset": 0,
+            "scale": 1,
+            "type": "uint8"
+          },
+          {
+            "byte_offset": 1,
+            "byte_order": "big",
+            "length": 1,
+            "name": "Minor",
+            "offset": 0,
+            "scale": 1,
+            "type": "uint8"
+          },
+          {
+            "byte_offset": 2,
+            "byte_order": "big",
+            "length": 1,
+            "name": "Patch",
+            "offset": 0,
+            "scale": 1,
+            "type": "uint8"
+          },
+          {
+            "byte_offset": 3,
+            "byte_order": "big",
+            "length": 1,
+            "name": "Build",
+            "offset": 0,
+            "scale": 1,
+            "type": "uint8"
+          }
+        ],
+        "length": 4
+      },
+      "id": "0xF189",
+      "length": 4,
+      "min_session": "default",
+      "name": "ECUSoftwareVersionNumber",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "length": 8,
+        "type": "ascii"
+      },
+      "id": "0xF18C",
+      "length": 8,
+      "min_session": "default",
+      "name": "ECUSerialNumber",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "id": "0xF190",
+      "length": 17,
+      "min_session": "default",
+      "name": "VehicleIdentificationNumber",
+      "read_security_level": 0
+    },
+    {
+      "access": [
+        "read"
+      ],
+      "encoding": {
+        "length": 4,
+        "type": "bytes"
+      },
+      "id": "0xFF00",
+      "length": 4,
+      "min_session": "default",
+      "name": "UDSVersionDataIdentifier",
+      "read_security_level": 0,
+      "served_by": "stack"
+    }
+  ],
+  "dtcs": [
+    {
+      "code": "0xC00100",
+      "description": "CAN communication loss — no frames received from VSC/BCM for > 500 ms",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10100",
+      "description": "Cell group overvoltage — at least one cell group exceeded OV threshold",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        },
+        {
+          "content": "app",
+          "length": 1,
+          "record_number": "0x10"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        },
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDC01",
+            "0xDC02",
+            "0xDC03",
+            "0xDC04"
+          ],
+          "name": "cells",
+          "record_number": "0x02",
+          "update": "first"
+        }
+      ]
+    },
+    {
+      "code": "0xD10200",
+      "description": "Cell group undervoltage — at least one cell group dropped below UV threshold",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        },
+        {
+          "content": "app",
+          "length": 1,
+          "record_number": "0x10"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        },
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDC01",
+            "0xDC02",
+            "0xDC03",
+            "0xDC04"
+          ],
+          "name": "cells",
+          "record_number": "0x02",
+          "update": "first"
+        }
+      ]
+    },
+    {
+      "code": "0xD10300",
+      "description": "Cell overtemperature during discharge — cell NTC exceeded OT_discharge threshold",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10400",
+      "description": "Cell overtemperature during charge — cell NTC exceeded OT_charge threshold",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10500",
+      "description": "Pack overcurrent — pack current exceeded continuous current limit",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10600",
+      "description": "Isolation fault — pack-to-chassis isolation resistance below 100 Ohm/V",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10700",
+      "description": "Contactor weld detected — contactor failed to open on command",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10800",
+      "description": "Current sensor fault — sensor output out of plausibility range or open circuit",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    },
+    {
+      "code": "0xD10900",
+      "description": "BMS internal MCU fault — watchdog reset or RAM check failure on startup",
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
+      "severity": "check_at_next_halt",
+      "severity_byte": "0x41",
+      "snapshots": [
+        {
+          "data_length": 8,
+          "dids": [
+            "0xDB00",
+            "0xDB01",
+            "0xDD00",
+            "0xDE00"
+          ],
+          "name": "pack",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
+    }
+  ],
+  "ecu": {
+    "description": "Battery Management System — main controller ECU diagnostics configuration. Generic automotive passenger-car BMS: 96s cell topology, 400V nominal pack, active and passive balancing, dual-path contactor control, isolation monitoring, and ISO 26262 ASIL-D functional safety target.",
+    "name": "BMS_MainController",
+    "version": "1.0.0"
+  },
+  "generator": {
+    "name": "Xaloqi EDS codegen",
+    "version": "1.34.0"
+  },
+  "routines": [
+    {
+      "description": "Execute BMS internal self-test sequence: RAM march, ROM CRC32 verify, cell monitoring IC SPI communication check, NTC sensor plausibility, current sensor zero-current calibration check.",
+      "id": "0xBB00",
+      "min_session": "extended",
+      "name": "BMS_SelfTest",
+      "security_level": 0,
+      "support": [
+        "start",
+        "results"
+      ]
+    },
+    {
+      "description": "Initiate passive (dissipative) cell balancing on command. The routine runs for 60 seconds maximum and may be stopped early. Used in EOL production to balance newly assembled packs to within ±5 mV.",
+      "id": "0xBB01",
+      "min_session": "extended",
+      "name": "BMS_ForcePassiveBalance",
+      "security_level": 1,
+      "support": [
+        "start",
+        "stop",
+        "results"
+      ]
+    },
+    {
+      "description": "Cycle main positive and negative contactors under controlled conditions. Verifies coil drive, auxiliary contact feedback, and weld detection circuit. Requires no HV load attached (workshop environment).",
+      "id": "0xBB02",
+      "min_session": "extended",
+      "name": "BMS_ContactorFunctionalTest",
+      "security_level": 1,
+      "support": [
+        "start",
+        "results"
+      ]
+    },
+    {
+      "description": "Reset SoC estimator to 100% and recalibrate full-charge capacity register to last measured capacity. Used after full-charge validation on end-of-line or after cell replacement.",
+      "id": "0xBB10",
+      "min_session": "programming",
+      "name": "BMS_ResetSoCToFullCharge",
+      "security_level": 1,
+      "support": [
+        "start"
+      ]
+    },
+    {
+      "description": "Clear all DTC fault history and reset the internal fault latch flags. DTC status byte reset per ISO 14229-1 Annex D. Requires programming session and security access to prevent accidental clearing in the field.",
+      "id": "0xBB11",
+      "min_session": "programming",
+      "name": "BMS_ClearFaultHistory",
+      "security_level": 1,
+      "support": [
+        "start"
+      ]
+    },
+    {
+      "description": "Simulation only (there is no cell monitor behind this example): start raises cell group 1 to 4.30 V per cell, above the OV threshold, so the 100 ms monitor sets DTC 0xD10100 and its records are captured; stop restores 3.72 V and the monitor clears testFailed. Remove it with bms_sim.c when a measurement layer replaces the simulated pack.",
+      "id": "0xBBF0",
+      "min_session": "extended",
+      "name": "BMS_SimCellOvervoltage",
+      "security_level": 0,
+      "support": [
+        "start",
+        "stop"
+      ]
+    }
+  ],
+  "security_levels": [
+    {
+      "level": 1,
+      "request_seed": "0x01",
+      "send_key": "0x02"
+    }
+  ],
+  "services": [
+    {
+      "name": "DiagnosticSessionControl",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x10"
+    },
+    {
+      "name": "ECUReset",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x11"
+    },
+    {
+      "name": "ClearDiagnosticInformation",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x14"
+    },
+    {
+      "name": "ReadDTCInformation",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x19"
+    },
+    {
+      "item_access": "did",
+      "name": "ReadDataByIdentifier",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x22"
+    },
+    {
+      "name": "ReadMemoryByAddress",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x23"
+    },
+    {
+      "name": "SecurityAccess",
+      "security_level": 0,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x27"
+    },
+    {
+      "name": "CommunicationControl",
+      "security_level": 0,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x28"
+    },
+    {
+      "item_access": "did",
+      "name": "ReadDataByPeriodicIdentifier",
+      "security_level": 0,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x2A"
+    },
+    {
+      "item_access": "did",
+      "name": "WriteDataByIdentifier",
+      "security_level": 1,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x2E"
+    },
+    {
+      "item_access": "did",
+      "name": "InputOutputControlByIdentifier",
+      "security_level": 1,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x2F"
+    },
+    {
+      "item_access": "routine",
+      "name": "RoutineControl",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x31"
+    },
+    {
+      "name": "RequestDownload",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x34"
+    },
+    {
+      "name": "RequestUpload",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x35"
+    },
+    {
+      "name": "TransferData",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x36"
+    },
+    {
+      "name": "RequestTransferExit",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x37"
+    },
+    {
+      "name": "WriteMemoryByAddress",
+      "security_level": 1,
+      "sessions": [
+        "programming"
+      ],
+      "sid": "0x3D"
+    },
+    {
+      "name": "TesterPresent",
+      "security_level": 0,
+      "sessions": [
+        "default",
+        "programming",
+        "extended"
+      ],
+      "sid": "0x3E"
+    },
+    {
+      "name": "ControlDTCSetting",
+      "security_level": 0,
+      "sessions": [
+        "programming",
+        "extended"
+      ],
+      "sid": "0x85"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "0x01",
+      "name": "default"
+    },
+    {
+      "id": "0x02",
+      "name": "programming"
+    },
+    {
+      "id": "0x03",
+      "name": "extended"
+    }
+  ],
+  "timing": {
+    "p2_server_max_ms": 50,
+    "p2_star_server_max_ms": 5000,
+    "s3_server_timeout_ms": 5000
+  },
+  "transport": {
+    "can": {
+      "fd": false,
+      "fd_brs": false,
+      "fd_tx_dl": 8,
+      "functional_request_id": "0x7DF",
+      "periodic_response_id": null,
+      "request_id": "0x7E0",
+      "request_id_extended": false,
+      "response_id": "0x7E8",
+      "response_id_extended": false
+    },
+    "kind": "can"
+  }
+}

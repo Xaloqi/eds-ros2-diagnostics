@@ -1,0 +1,17 @@
+# Read one data identifier through the bridge (0x22 ReadDataByIdentifier only).
+# The bridge owns the ECU's request/response pair; other nodes call this
+# instead of opening a second tester on the same CAN IDs.
+
+# ECU name from its description (ecu.name). May be empty when the bridge
+# serves exactly one ECU.
+string ecu
+# The DID: "0xA003", "A003" or its name from the description.
+string did
+---
+bool success
+# On success "<ECU> 0x<DID> <name>"; on failure the reason.
+string message
+# The DID's data bytes, upper-case hex without spaces.
+string raw_hex
+# Decoded through the description, keys as in KEYS.md ("did.<name>" ...).
+diagnostic_msgs/KeyValue[] values

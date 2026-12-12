@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First version.
+
+- Lifecycle node `eds_diagnostics`: EDS fault memory (`19 02`, `19 04`,
+  `19 06`) and data DIDs (`22`) on `/diagnostics`, configured from
+  `eds_description.json` (description_version 1.x).
+- Kernel ISO-TP transport (standard library), classic CAN and CAN FD, 11/29-bit.
+- Hard-coded read-only allowlist: 0x22; 0x19 0x02/0x04/0x06/0x0A; 0x3E.
+- `~/read_did` service (`eds_ros2_diagnostics_interfaces/srv/ReadDid`).
+- KEYS.md draft 0.1.
+- CI: Humble and Jazzy; integration test against EDS native_sim on vcan.
