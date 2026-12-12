@@ -16,3 +16,11 @@ First version.
   session can time out (`comm: paused_other_tester`, level WARN, new key
   `session`). `~/read_did` is refused meanwhile.
 - CI: Humble and Jazzy; integration test against EDS native_sim on vcan.
+- Firmware older than EDS v1.34.0 (no 0xF186): `comm: f186_not_served`, message
+  `ECU does not serve 0xF186: EDS firmware older than v1.34.0`, nothing polled;
+  README states the minimum firmware and that the back-off follows the
+  description's S3 (#4).
+- `launch/robot_arm_three_joints.launch.py` and the three descriptions of EDS
+  `examples/robot_arm_three_joints` in `config/`; README "From YAML to
+  /diagnostics"; opt-in integration test `test_integration_three_joints.py`
+  (`container_test.sh three-joints`).
