@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Xaloqi
+#
+# Humble + Jazzy in the ros:<distro>-ros-base containers from Docker Hub, on GitHub's
+# standard hosted runners (free for a public repository; no paid runner).
+#
+#   unit         colcon build + colcon test, both distros
+#   ecu          builds EDS robot_joint_controller_ecu for native_sim/native/64
+#                at the EDS commit the vendored schema and the example
+#                description come from
+#   integration  the node against that ECU on vcan, both distros: fault ->
+#                ERROR, heal -> OK, and the bus-load figure
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Must match eds_ros2_diagnostics/eds_ros2_diagnostics/schema/SOURCE.md.
+  EDS_REF: faef895070e5d5f5c28fc86b97c4b2bca4249207
+
+jobs:
+  unit:
+    name: "Unit tests (${{ matrix.distro }})"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy]
+    steps:
+      - uses: actions/checkout@v4
+      - name: colcon build + test in ros:${{ matrix.distro }}-ros-base
+        run: |
+          docker run --rm -v "$PWD":/src:ro "ros:${{ matrix.distro }}-ros-base" \
+            /src/scripts/container_test.sh unit
+
+  ecu:
+    name: "Build the EDS native_sim ECU"
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc g++ cmake ninja-build device-tree-compiler python3 python3-pip git
+      - name: Fetch EDS at the pinned commit
+        run: |
+          git init -q EDS
+          git -C EDS fetch -q --depth 1 https://github.com/Xaloqi/EDS.git "$EDS_REF"
+          git -C EDS checkout -q FETCH_HEAD
+      - name: West workspace
+        run: |
+          pip install west
+          west init -l EDS
+          west update --narrow -o=--depth=1
+          west zephyr-export
+          pip install -r zephyr/scripts/requirements-base.txt
+      - name: Build robot_joint_controller_ecu (SocketCAN, 64-bit host binary)
+        env:
+          ZEPHYR_TOOLCHAIN_VARIANT: host
+        run: |
+          EX="$GITHUB_WORKSPACE/EDS/examples/robot_joint_controller_ecu"
+          west build -p always -b native_sim/native/64 "$EX" -- \
+            -DDIAG_SKIP_CODEGEN=ON \
+            "-DEXTRA_CONF_FILE=$EX/boards/native_sim/native_sim_socketcan.conf" \
+            "-DDTC_OVERLAY_FILE=$EX/boards/native_sim/native_sim_socketcan.overlay"
+          test -x build/zephyr/zephyr.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robot-ecu
+          path: build/zephyr/zephyr.exe
+          retention-days: 7
+
+  integration:
+    name: "Integration on vcan (${{ matrix.distro }})"
+    needs: ecu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: robot-ecu
+          path: ecu
+      - name: Load vcan and can-isotp on the host
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          if ! { sudo modprobe vcan && sudo modprobe can-isotp; } 2>/dev/null; then
+            sudo timeout 120 apt-get update -qq
+            sudo timeout 300 apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+            sudo modprobe vcan
+            sudo modprobe can-isotp
+          fi
+          lsmod | grep -E '^(vcan|can_isotp) '
+      - name: Integration test in ros:${{ matrix.distro }}-ros-base
+        run: |
+          chmod +x ecu/zephyr.exe
+          docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v "$PWD/ecu":/ecu:ro \
+            "ros:${{ matrix.distro }}-ros-base" \
+            /src/scripts/container_test.sh integration /ecu/zephyr.exe

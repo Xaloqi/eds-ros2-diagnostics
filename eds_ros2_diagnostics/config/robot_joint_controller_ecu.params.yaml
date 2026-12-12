@@ -1,0 +1,10 @@
+# Parameters for one robot_joint_controller_ecu (EDS example) on can0.
+# Paths are relative to the working directory; the launch file passes the
+# installed description instead.
+eds_diagnostics:
+  ros__parameters:
+    descriptions: ["robot_joint_controller_ecu.eds_description.json"]
+    interface: "can0"
+    dtc_poll_period: 1.0
+    did_poll_period: 1.0
+    data_dids: ["Axis0Position", "Axis0Velocity", "Axis0Torque", "Axis0MotorTemperature", "Axis0StatusBitmask"]

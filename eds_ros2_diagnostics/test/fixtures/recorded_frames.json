@@ -1,0 +1,112 @@
+{
+ "_provenance": {
+  "recorded": "2026-12-12, EDS main faef895 (v1.34.0-4-gfaef895), native_sim/native/64, SocketCAN on vcan in a user + network namespace, kernel ISO-TP sockets",
+  "robot_joint_controller_ecu": "boot = 1.5 s after start; fault = 58 s after start (DTC 0xA00101 sets at 56 s)",
+  "bms_ecu": "examples/bms_ecu with native_sim_nvs.conf; fault = after the test harness ran routine 0xBBF0 in the extended session (as EDS scripts/e2e_dtc_records.py does). The bridge itself never sends 0x10 or 0x31.",
+  "descriptions": "config/robot_joint_controller_ecu.eds_description.json and test/fixtures/bms_ecu.eds_description.json, codegen --description from the same commit"
+ },
+ "robot_joint_controller_ecu": [
+  {
+   "phase": "boot",
+   "request": "3E00",
+   "response": "7E00"
+  },
+  {
+   "phase": "boot",
+   "request": "1902AF",
+   "response": "5902FF"
+  },
+  {
+   "phase": "boot",
+   "request": "1902FF",
+   "response": "5902FFA0010150A0020150A0010350A0030150A0030250"
+  },
+  {
+   "phase": "boot",
+   "request": "190A",
+   "response": "590AFFA0010150A0020150A0010350A0030150A0030250"
+  },
+  {
+   "phase": "boot",
+   "request": "22A000A001A002",
+   "response": "62A000FFFF0B3EA001012CA002FFAB"
+  },
+  {
+   "phase": "boot",
+   "request": "22A003A004",
+   "response": "62A00347A00409"
+  },
+  {
+   "phase": "boot",
+   "request": "22F190",
+   "response": "62F19058414C4F5149524F424F54303030303031"
+  },
+  {
+   "phase": "boot",
+   "request": "22F18C",
+   "response": "62F18C4A432D3030303031"
+  },
+  {
+   "phase": "boot",
+   "request": "22A010",
+   "response": "7F2231"
+  },
+  {
+   "phase": "boot",
+   "request": "2212AB",
+   "response": "7F2231"
+  },
+  {
+   "phase": "fault",
+   "request": "1902AF",
+   "response": "5902FFA001012B"
+  },
+  {
+   "phase": "fault",
+   "request": "190A",
+   "response": "590AFFA001012BA0020150A0010350A0030150A0030250"
+  },
+  {
+   "phase": "fault",
+   "request": "1904A00101FF",
+   "response": "5904A001012B"
+  },
+  {
+   "phase": "fault",
+   "request": "1906A00101FF",
+   "response": "5906A001012B"
+  },
+  {
+   "phase": "fault",
+   "request": "22A003A004",
+   "response": "62A00380A0041D"
+  }
+ ],
+ "bms_ecu": [
+  {
+   "phase": "boot",
+   "request": "1902AF",
+   "response": "5902FF"
+  },
+  {
+   "phase": "fault",
+   "request": "1902AF",
+   "response": "5902FFD101007F"
+  },
+  {
+   "phase": "fault",
+   "request": "1904D10100FF",
+   "response": "5904D101007F0104DB0000057300DB010000DD0041DE007D0204DC01C990DC02AE60DC03AE60DC04AE60"
+  },
+  {
+   "phase": "fault",
+   "request": "1906D10100FF",
+   "response": "5906D101007F01011001"
+  },
+  {
+   "phase": "fault",
+   "request": "22DD00",
+   "response": "62DD0041"
+  }
+ ]
+}
