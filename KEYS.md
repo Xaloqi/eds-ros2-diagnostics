@@ -30,8 +30,8 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 |---|---|
 | `name` | `<prefix>/<ECU>`, prefix `eds` by default (parameter `status_prefix`). Example: `eds/RobotJointController` |
 | `hardware_id` | `<ECU>@<interface>:<request CAN ID>`. Example: `RobotJointController@can0:0x7E0` |
-| `level` | `STALE` when the last poll got no valid answer; otherwise the highest level of the ECU's listed DTCs; `OK` with none |
-| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` |
+| `level` | `WARN` while polling is paused because another tester has the ECU in a non-default session; `STALE` when the last poll got no valid answer; otherwise the highest level of the ECU's listed DTCs; `OK` with none |
+| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` · `ECU in extended session: another tester is active, polling paused` (session named `default`/`programming`/`extended`/`safety system`, or `session 0x<NN>`; `ECU busy (NRC 0x21): another tester is active, polling paused`) |
 
 | Key | Value |
 |---|---|
@@ -40,7 +40,8 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 | `description.version` | `description_version`, e.g. `1.1.0` |
 | `description.generator` | `generator.name` + `generator.version`, e.g. `Xaloqi EDS codegen 1.34.0` |
 | `transport` | `<interface> <request ID>/<response ID>`, e.g. `can0 0x7E0/0x7E8` |
-| `comm` | `ok` · `no_response` · `negative_response 0x<NRC>` · `error <text>` (result of the last `19 02`) |
+| `comm` | `ok` · `no_response` · `negative_response 0x<NRC>` · `error <text>` (result of the last `19 02`, or of the `22 F1 86` check when that failed) · `paused_other_tester` (another tester's session; nothing but `22 F1 86` is sent) |
+| `session` | the ECU's active session from the last `22 F1 86`: `0x01` default · `0x02` programming · `0x03` extended · `0x04` safety system. Absent before the first check and while the ECU does not answer it |
 | `last_poll_utc` | time of the last `19 02` |
 | `dtc.status_mask` | the mask sent in `19 02`, e.g. `0xAF` |
 | `dtc.status_availability_mask` | the ECU's DTCStatusAvailabilityMask from the last answer |
@@ -56,7 +57,7 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 |---|---|
 | `name` | `<prefix>/<ECU>/dtc/0x<DTC>`, e.g. `eds/RobotJointController/dtc/0xA00101` |
 | `hardware_id` | as the ECU status |
-| `level` | from the status byte (below); `STALE` when the ECU stopped answering; `OK` in the final `not_present` status |
+| `level` | from the status byte (below); `STALE` when the ECU stopped answering or polling is paused (the data is not refreshed); `OK` in the final `not_present` status |
 | `message` | `<state>: <text or description>`, e.g. `failing: Axis 0 motor over-temperature (> 85 °C)` |
 
 **Level** (parameters `level_test_failed`, `level_pending_or_confirmed`,
@@ -129,6 +130,7 @@ hardware_id: RobotJointController@can0:0x7E0
   description.generator: Xaloqi EDS codegen 1.34.0
   transport: can0 0x7E0/0x7E8
   comm: ok
+  session: 0x01
   last_poll_utc: 2026-12-12T18:53:22.866Z
   dtc.status_mask: 0xAF
   dtc.status_availability_mask: 0xFF

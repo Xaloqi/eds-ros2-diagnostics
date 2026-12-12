@@ -1,7 +1,7 @@
 {
  "_provenance": {
   "recorded": "2026-12-12, EDS main faef895 (v1.34.0-4-gfaef895), native_sim/native/64, SocketCAN on vcan in a user + network namespace, kernel ISO-TP sockets",
-  "robot_joint_controller_ecu": "boot = 1.5 s after start; fault = 58 s after start (DTC 0xA00101 sets at 56 s)",
+  "robot_joint_controller_ecu": "boot = 1.5 s after start; fault = 58 s after start (DTC 0xA00101 sets at 56 s); other_tester = after another tester sent 10 03 (22 F1 86 answers the session type; the bridge's own requests never leave the default session)",
   "bms_ecu": "examples/bms_ecu with native_sim_nvs.conf; fault = after the test harness ran routine 0xBBF0 in the extended session (as EDS scripts/e2e_dtc_records.py does). The bridge itself never sends 0x10 or 0x31.",
   "descriptions": "config/robot_joint_controller_ecu.eds_description.json and test/fixtures/bms_ecu.eds_description.json, codegen --description from the same commit"
  },
@@ -57,6 +57,11 @@
    "response": "7F2231"
   },
   {
+   "phase": "boot",
+   "request": "22F186",
+   "response": "62F18601"
+  },
+  {
    "phase": "fault",
    "request": "1902AF",
    "response": "5902FFA001012B"
@@ -80,6 +85,11 @@
    "phase": "fault",
    "request": "22A003A004",
    "response": "62A00380A0041D"
+  },
+  {
+   "phase": "other_tester",
+   "request": "22F186",
+   "response": "62F18603"
   }
  ],
  "bms_ecu": [

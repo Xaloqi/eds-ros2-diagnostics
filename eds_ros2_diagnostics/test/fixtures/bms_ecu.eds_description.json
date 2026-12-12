@@ -862,7 +862,7 @@
     }
   ],
   "ecu": {
-    "description": "Battery Management System — main controller ECU diagnostics configuration. Generic automotive passenger-car BMS: 96s cell topology, 400V nominal pack, active and passive balancing, dual-path contactor control, isolation monitoring, and ISO 26262 ASIL-D functional safety target.",
+    "description": "Battery Management System — main controller ECU diagnostics configuration. Generic automotive passenger-car BMS: 96s cell topology, 400V nominal pack, active and passive balancing, dual-path contactor control and isolation monitoring.",
     "name": "BMS_MainController",
     "version": "1.0.0"
   },

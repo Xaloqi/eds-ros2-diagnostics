@@ -10,15 +10,27 @@ from __future__ import annotations
 
 import datetime as _dt
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import dtc as dtcmod
 from .decode import decode, hex_bytes
 from .description import DescriptionError, EcuDescription
-from .uds import NegativeResponse, NoResponse, UdsClient, UdsError, split_did_response
+from .uds import (NRC_BUSY_REPEAT_REQUEST, NegativeResponse, NoResponse, UdsClient, UdsError,
+                  split_did_response)
 
 KeyValues = List[Tuple[str, str]]
+
+SESSION_DEFAULT = 0x01
+SESSION_NAMES = {0x01: "default", 0x02: "programming", 0x03: "extended", 0x04: "safety system"}
+
+#: How long the bridge stays silent after it finds the ECU in another tester's
+#: session: S3server from the description plus this margin, so the ECU's S3
+#: timer runs out between two probes. Without S3 in the description: the
+#: fallback.
+S3_MARGIN_S = 1.0
+BACKOFF_FALLBACK_S = 6.0
 
 
 def utc_now() -> str:
@@ -63,6 +75,7 @@ class EcuPoller:
         level_map: dtcmod.LevelMap = dtcmod.LevelMap(),
         prefix: str = "eds",
         clock_utc: Callable[[], str] = utc_now,
+        clock_mono: Callable[[], float] = time.monotonic,
         log: Optional[Callable[[str], None]] = None,
     ) -> None:
         self.ecu = ecu
@@ -76,6 +89,14 @@ class EcuPoller:
         self._levels = level_map
         self._prefix = prefix.strip("/")
         self._now = clock_utc
+        self._mono = clock_mono
+        # Another tester's session (see session_clear()).
+        self.backoff_s = (ecu.s3_ms / 1000.0 + S3_MARGIN_S) if ecu.s3_ms > 0 else BACKOFF_FALLBACK_S
+        self._state_lock = threading.RLock()
+        self._paused = False
+        self._pause_text = ""
+        self._resume_at = 0.0
+        self._session: Optional[int] = None
         self._log = log or (lambda _m: None)
         self._dtcs: Dict[int, _DtcState] = {}
         self._did_values: Dict[int, KeyValues] = {}
@@ -125,7 +146,82 @@ class EcuPoller:
             out.append(f"{self.ecu.name}: description lists DTC {_hx(code, 6)}, ECU does not report it")
         return out
 
+    # -- the other tester's session ------------------------------------------
+
+    @staticmethod
+    def _session_name(session: int) -> str:
+        return SESSION_NAMES.get(session, f"session 0x{session:02X}")
+
+    def session_clear(self) -> bool:
+        """True when the ECU is in the default session and may be polled.
+
+        22 F1 86 first, every cycle. Any request restarts the ECU's S3 timer
+        (on CAN every request has the same source), so polling an ECU that
+        another tester has put into a non-default session would keep that
+        session alive for ever. In that case nothing but this probe is sent,
+        and not again before backoff_s (longer than S3) has passed, so the
+        session times out between two probes.
+        """
+        with self._state_lock:
+            if self._paused and self._mono() < self._resume_at:
+                return False
+            try:
+                with self.lock:
+                    session = self.client.read_active_session()
+            except NegativeResponse as exc:
+                if exc.nrc == NRC_BUSY_REPEAT_REQUEST:      # a DoIP source that does not own the session
+                    self._pause("ECU busy (NRC 0x21)", None)
+                else:
+                    self._unpause()
+                    self._session = None
+                    self._set_comm(False, f"negative_response 0x{exc.nrc:02X}")
+                return False
+            except NoResponse:
+                self._unpause()
+                self._session = None
+                self._set_comm(False, "no_response")
+                return False
+            except (UdsError, ValueError, OSError) as exc:
+                self._unpause()
+                self._session = None
+                self._set_comm(False, f"error {exc}")
+                return False
+            self._session = session
+            if session == SESSION_DEFAULT:
+                self._unpause()
+                return True
+            self._pause(f"ECU in {self._session_name(session)} session", session)
+            return False
+
+    def _pause(self, what: str, session: Optional[int]) -> None:
+        if not self._paused:
+            self._log(f"{self.ecu.name}: {what}: another tester is active, polling paused")
+        self._paused = True
+        self._pause_text = f"{what}: another tester is active, polling paused"
+        self._resume_at = self._mono() + self.backoff_s
+        self._comm = "paused_other_tester"
+        self._comm_ok = False
+        self._session = session
+
+    def _unpause(self) -> None:
+        if self._paused:
+            self._log(f"{self.ecu.name}: back in the default session, polling resumed")
+        self._paused = False
+
     # -- polling --------------------------------------------------------------
+
+    def poll(self, dtcs: bool = True, dids: bool = True) -> None:
+        """One cycle: the session check, then the data DIDs and the fault
+        memory when the ECU is in the default session. The only entry the
+        node uses; poll_dids() and poll_dtcs() assume the check passed."""
+        if not (dtcs or dids):
+            return
+        if not self.session_clear():
+            return
+        if dids:
+            self.poll_dids()
+        if dtcs:
+            self.poll_dtcs()
 
     def _set_comm(self, ok: bool, text: str) -> None:
         self._comm_ok = ok
@@ -269,6 +365,8 @@ class EcuPoller:
         unknown or unreadable DID, UdsError when the ECU does not deliver."""
         if not self.ecu.readable(did):
             raise DescriptionError(f"{self.ecu.name}: DID 0x{did:04X} is not readable")
+        if not self.session_clear():
+            raise UdsError(self._pause_text if self._paused else f"{self.ecu.name}: {self._comm}")
         data = self._read_chunk([did])[0]
         base = f"did.{self.ecu.did_name(did)}"
         return data, [(base + s, v) for s, v in decode(self.ecu.dids[did].get("encoding"), data)]
@@ -291,7 +389,10 @@ class EcuPoller:
                 worst = max(worst, rep.level if rep.level != dtcmod.STALE else dtcmod.OK)
         listed = sum(1 for s in self._dtcs.values() if not s.gone)
 
-        if stale:
+        if self._paused:
+            level = dtcmod.WARN
+            message = self._pause_text
+        elif stale:
             level = dtcmod.STALE
             since = f" since {self._last_ok_utc}" if self._last_ok_utc else ""
             message = f"{self._comm.replace('_', ' ')}{since}"
@@ -310,6 +411,10 @@ class EcuPoller:
             ("description.generator", self.ecu.generator),
             ("transport", f"{self._iface} {_hx(self.ecu.can.request_id, 3)}/{_hx(self.ecu.can.response_id, 3)}"),
             ("comm", self._comm),
+        ]
+        if self._session is not None:
+            values.append(("session", _hx(self._session, 2)))
+        values += [
             ("last_poll_utc", self._last_poll_utc),
             ("dtc.status_mask", _hx(self._mask, 2)),
         ]

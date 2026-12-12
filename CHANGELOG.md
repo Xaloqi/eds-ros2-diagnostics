@@ -11,4 +11,8 @@ First version.
 - Hard-coded read-only allowlist: 0x22; 0x19 0x02/0x04/0x06/0x0A; 0x3E.
 - `~/read_did` service (`eds_ros2_diagnostics_interfaces/srv/ReadDid`).
 - KEYS.md draft 0.1.
+- Every poll cycle starts with `22 F1 86`; while another tester has the ECU in a
+  non-default session the bridge sends nothing else for S3 + 1 s, so that
+  session can time out (`comm: paused_other_tester`, level WARN, new key
+  `session`). `~/read_did` is refused meanwhile.
 - CI: Humble and Jazzy; integration test against EDS native_sim on vcan.
