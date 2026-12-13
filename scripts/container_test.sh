@@ -10,6 +10,9 @@
 #       also creates vcan zcan0 in the container's network namespace and runs
 #       the native_sim integration test (needs --cap-add NET_ADMIN and the
 #       vcan + can-isotp modules loaded on the host)
+#   scripts/container_test.sh three-joints <joint1.exe> <joint2.exe> <joint3.exe>
+#       the same, with the three ECUs of EDS examples/robot_arm_three_joints
+#       (needs EDS with -joint_fault_file, EDS#755)
 #
 # Run from the repository root mounted at /src, e.g.:
 #   docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v /path/to/zephyr.exe:/ecu/zephyr.exe:ro \
@@ -40,4 +43,13 @@ if [ "$mode" = "integration" ]; then
   EDS_ECU_EXE="$exe" EDS_CAN_IFACE=zcan0 EDS_BUS_LOAD_OUT=/tmp/bus_load.json \
     python3 -m pytest -s -q test/test_integration_native_sim.py
   cat /tmp/bus_load.json
+fi
+
+if [ "$mode" = "three-joints" ]; then
+  apt-get install -y -qq --no-install-recommends iproute2 >/dev/null
+  ip link add zcan0 type vcan
+  ip link set zcan0 up
+  cd /ws/src/eds_ros2_diagnostics
+  EDS_JOINT_EXES="${2:?joint1 exe}:${3:?joint2 exe}:${4:?joint3 exe}" EDS_CAN_IFACE=zcan0 \
+    python3 -m pytest -s -q test/test_integration_three_joints.py
 fi

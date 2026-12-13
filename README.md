@@ -28,6 +28,7 @@ Status: **0.1.0, first version.** Tested on `native_sim` over virtual CAN
 | ROS 2 | Humble (Ubuntu 22.04, Python 3.10) or Jazzy (Ubuntu 24.04, Python 3.12) |
 | Kernel | Linux ≥ 5.10 with the `can-isotp` module (mainline since 5.10; Ubuntu 22.04 and 24.04 ship it: `sudo modprobe can-isotp`) |
 | CAN | a SocketCAN interface (`can0`, or `vcan` for testing). Classic CAN and CAN FD, 11- and 29-bit IDs, as the description says |
+| EDS firmware | **v1.34.0 or newer.** Every poll cycle starts with `22 F1 86` (see [Two clients on one bus](#two-clients-on-one-bus)), and the stack serves 0xF186 itself only from v1.34.0. An older ECU answers NRC 0x31: the bridge then polls nothing for it and publishes it `STALE` with `ECU does not serve 0xF186: EDS firmware older than v1.34.0` (`comm: f186_not_served`) |
 | Description | one `eds_description.json` per ECU (`description_version` 1.x). EDS `codegen --description` writes it; regenerating it needs an EDS Developer licence. The example ECU's description is included in `config/` |
 | Python | standard library only; `jsonschema` (rosdep `python3-jsonschema`) validates the description when installed |
 
@@ -52,6 +53,13 @@ ros2 launch eds_ros2_diagnostics robot_joint_controller.launch.py interface:=can
 ros2 topic echo /diagnostics
 ros2 service call /eds_diagnostics/read_did eds_ros2_diagnostics_interfaces/srv/ReadDid \
   "{ecu: '', did: 'Axis0MotorTemperature'}"
+```
+
+Three joint controllers on one bus (EDS `examples/robot_arm_three_joints`, IDs
+0x7E1-0x7E3 / 0x7E9-0x7EB), one node, three ECU statuses:
+
+```bash
+ros2 launch eds_ros2_diagnostics robot_arm_three_joints.launch.py interface:=can0
 ```
 
 For your own ECU, pass its description:
@@ -178,6 +186,11 @@ Two consequences:
 for the example ECU).
   - `~/read_did` is refused with the same message while the pause lasts.
 
+  The back-off uses the description's `s3_server_timeout_ms`. If the firmware's
+  S3 is configured longer than its description says (a description generated from
+  another YAML), the back-off is too short and the bridge can still hold the
+  session: regenerate the description from the YAML the firmware was built from.
+
   A tester that is still working keeps its session; it sees one extra
   `22 F1 86` per back-off period, which is harmless. The bridge's one request
   per period does extend the session by one S3. `configure` still sends `3E 00`
@@ -223,6 +236,76 @@ EDS yet.
 - Aging and operation cycles are what the ECU reports in the status byte; the
   bridge adds no logic of its own.
 
+## From YAML to /diagnostics
+
+One file, `diagnostics_config.yaml`, describes the ECU. EDS turns it into the
+firmware and into the description this bridge reads, so the two cannot drift.
+The walk-through uses EDS `examples/robot_joint_controller_ecu`.
+
+**1. The YAML says what the bytes mean.** A DID with an `encoding` is published
+as a physical value; one without is published as hex bytes.
+
+```yaml
+  - id:   "0xA003"
+    name: "Axis0MotorTemperature"
+    data_length: 1
+    encoding: {type: uint8, offset: -40, unit: degC}
+```
+
+A DTC lists the snapshot and extended-data records it stores, which the bridge
+decodes the same way:
+
+```yaml
+dtc_snapshots:
+  - {name: joint, record_number: "0x01", update: latest, dids: ["0xA003", "0xA000"]}
+dtc_extended_data:
+  - {record_number: "0x01", content: occurrence_counter}
+dtcs:
+  - {code: "0xA00101", description: "Axis 0 motor over-temperature (> 85 °C)",
+     severity: immediate_display, snapshots: [joint], extended_data: ["0x01"]}
+```
+
+**2. EDS codegen writes the firmware sources and the description.**
+
+```bash
+python3 tools/codegen.py --config examples/robot_joint_controller_ecu/diagnostics_config.yaml \
+    --out examples/robot_joint_controller_ecu/generated/ --description
+```
+
+`eds_description.json` lands next to the C files. Regenerating needs an EDS
+Developer licence; the descriptions of the EDS examples are in `config/`.
+
+**3. The bridge reads the description.** No mapping file: the CAN IDs, P2
+timing, DID names and encodings, DTC texts and record layouts all come from it.
+
+```bash
+ros2 run eds_ros2_diagnostics eds_diagnostics --ros-args \
+  -p descriptions:="['eds_description.json']" -p interface:=can0 \
+  -p data_dids:="['Axis0MotorTemperature']" -p autostart:=true
+```
+
+**4. On `/diagnostics`.** The ECU status carries the DID as a physical value
+(`did.Axis0MotorTemperature: 30`, `did.Axis0MotorTemperature.unit: degC`). When
+the motor overheats, a DTC status appears under it:
+
+```
+name: eds/RobotJointController/dtc/0xA00101      level: ERROR
+message: failing: Axis 0 motor over-temperature (> 85 °C)
+status: 0x2B   state: failing   status.testFailed: true   status.confirmedDTC: true
+snapshot.0x01.Axis0MotorTemperature: 100   snapshot.0x01.Axis0MotorTemperature.unit: degC
+snapshot.0x01.Axis0Position: -88.200       snapshot.0x01.Axis0Position.unit: deg
+extended.0x01.occurrence_counter: 1
+```
+
+When the fault heals, `status.testFailed` turns false, the DTC stays confirmed
+and the level drops to WARN. Every key is in [KEYS.md](KEYS.md).
+
+**Several ECUs** are several descriptions to one node. EDS
+`examples/robot_arm_three_joints` generates three joint YAMLs from one
+template, so the three descriptions differ only in name and CAN IDs;
+`launch/robot_arm_three_joints.launch.py` serves them, each under its own
+status name (`eds/RobotArmJoint1` to `3`).
+
 ## Testing
 
 ```bash
@@ -237,6 +320,20 @@ sudo modprobe vcan can-isotp
 docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v /path/to/build/zephyr:/ecu:ro \
   ros:jazzy-ros-base /src/scripts/container_test.sh integration /ecu/zephyr.exe
 ```
+
+Three joints (EDS `examples/robot_arm_three_joints`, firmware with the
+`-joint_fault_file` option of EDS#755), one node configured as the launch file
+does: OK on all three, a fault on joint 2 only (ERROR with the snapshot and
+occurrence counter 1, joints 1 and 3 OK), its heal (WARN, confirmed), a second
+fault (counter 2), every request on the allowlist:
+
+```bash
+docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v /path/to/joints:/ecu:ro \
+  ros:jazzy-ros-base /src/scripts/container_test.sh three-joints /ecu/j1.exe /ecu/j2.exe /ecu/j3.exe
+```
+
+CI does not run it yet: it needs an EDS release with the three-joint example
+(#2 re-pins `EDS_REF`).
 
 The integration test starts the ECU, checks OK with no DTC, measures the bus
 load, waits for the ECU's simulated over-temperature fault (56 s after boot)
