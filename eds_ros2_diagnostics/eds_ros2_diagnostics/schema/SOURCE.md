@@ -5,9 +5,9 @@
 
 | | |
 |---|---|
-| EDS commit | `faef895` (main after v1.34.0: `v1.34.0-4-gfaef895`), EDS#753 |
+| EDS release | `v1.35.0` (`bf0c49f`) |
 | description_version | 1.1.0 |
-| Upstream | https://github.com/Xaloqi/EDS/blob/main/schema/eds_description.schema.json |
+| Upstream | https://github.com/Xaloqi/EDS/blob/v1.35.0/schema/eds_description.schema.json |
 
 The bridge reads description_version 1.x. Re-vendor when EDS publishes a new
 minor version; a new major version needs a bridge change.

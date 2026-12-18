@@ -332,8 +332,7 @@ docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v /path/to/joints:/ecu:ro
   ros:jazzy-ros-base /src/scripts/container_test.sh three-joints /ecu/j1.exe /ecu/j2.exe /ecu/j3.exe
 ```
 
-CI does not run it yet: it needs an EDS release with the three-joint example
-(#2 re-pins `EDS_REF`).
+CI runs it on Humble and Jazzy against joints built from EDS v1.35.0.
 
 The integration test starts the ECU, checks OK with no DTC, measures the bus
 load, waits for the ECU's simulated over-temperature fault (56 s after boot)
@@ -344,7 +343,9 @@ deactivated (`10 03`, `85 02`, `14 FF FF FF`) and keeps the session with
 nothing but `22 F1 86` (at most one per back-off period), and its DTC statuses
 must go STALE. The harness then leaves without `10 01` while the bridge keeps
 running; within S3 + one back-off period the session must time out, the fault
-must come back and the bridge must publish ERROR again. CI runs all of
+must come back and the bridge must publish ERROR again. Last, the harness heals
+the fault from the host (`-joint_fault_file`, EDS#755): testFailed clears, the DTC
+stays confirmed, the bridge publishes WARN, and no `14 FF FF FF` is sent. CI runs all of
 this on Humble and Jazzy (`.github/workflows/ci.yml`), on GitHub's standard
 hosted runners.
 

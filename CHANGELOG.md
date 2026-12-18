@@ -24,3 +24,8 @@ First version.
   `examples/robot_arm_three_joints` in `config/`; README "From YAML to
   /diagnostics"; opt-in integration test `test_integration_three_joints.py`
   (`container_test.sh three-joints`).
+- Vendored schema, the example descriptions and the CI ECUs are from the EDS v1.35.0
+  release (description_version 1.1.0, codegen 1.35.0); `recorded_frames.json`
+  re-recorded on v1.35.0 (the robot example now has a snapshot and extended data).
+  Integration test: heal step restored with `-joint_fault_file`. CI runs
+  `container_test.sh three-joints` on Humble and Jazzy (#2).

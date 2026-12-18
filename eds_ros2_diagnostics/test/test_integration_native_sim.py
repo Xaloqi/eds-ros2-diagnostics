@@ -27,6 +27,10 @@ Sequence (about 90 s, the ECU's fault sets 56 s after boot):
      on again) is ERROR, within S3 + one back-off period of the harness's
      last request. Without the guard it never came back, because the
      bridge's own polling restarted S3 for ever.
+  F  heal, after the other tester has left: the harness writes "off" to the ECU's
+     -joint_fault_file (EDS#755): testFailed clears, the DTC stays confirmed,
+     the bridge publishes WARN, and nobody sends 14 FF FF FF (the bridge never
+     clears)
 """
 
 from __future__ import annotations
@@ -210,7 +214,9 @@ def fps(frames, seconds):
 
 def test_inject_error_heal_ok():
     workdir = tempfile.mkdtemp(prefix="eds-ecu-")
-    ecu = subprocess.Popen([EXE], cwd=workdir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    fault_file = Path(workdir) / "fault"       # -joint_fault_file: a missing file keeps the ramp
+    ecu = subprocess.Popen([EXE, f"-joint_fault_file={fault_file}"], cwd=workdir,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t_boot = time.monotonic()
     rclpy.init()
     node = EdsDiagnosticsNode(parameter_overrides=[
@@ -316,6 +322,19 @@ def test_inject_error_heal_ok():
         sessions = [f[2][4] for f in bus.window(t_act, time.monotonic())
                     if f[1] == RSP and bytes(f[2][:4]) == b"\x04\x62\xf1\x86"]
         assert sessions and sessions[0] == 0x03 and sessions[-1] == 0x01, sessions
+
+        # F: heal from the host, no tester present
+        t_heal = time.monotonic()
+        fault_file.write_text("off\n")
+        st = listener.wait(DTC_STATUS, lambda s: s.level == DiagnosticStatus.WARN, 5, since=t_heal)
+        v = kv(st)
+        assert v["status.testFailed"] == "false" and v["status.confirmedDTC"] == "true", v["status"]
+        assert v["state"] != "failing"
+        st = listener.wait(ECU_STATUS, lambda s: s.level == DiagnosticStatus.WARN, 3, since=t_heal)
+        assert "failing" not in st.message
+        sent = [p for _c, p in requests_in(bus.window(t_heal, time.monotonic()))]
+        assert sent and all(p[:1] != b"\x14" for p in sent), [p.hex() for p in sent]
+        result["healed_s"] = round(time.monotonic() - t_heal, 1)
 
         assert node.trigger_deactivate().name == "SUCCESS"
         assert node.trigger_cleanup().name == "SUCCESS"
