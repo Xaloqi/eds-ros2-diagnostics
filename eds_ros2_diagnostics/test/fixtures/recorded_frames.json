@@ -1,9 +1,9 @@
 {
  "_provenance": {
-  "recorded": "2026-12-12, EDS main faef895 (v1.34.0-4-gfaef895), native_sim/native/64, SocketCAN on vcan in a user + network namespace, kernel ISO-TP sockets",
-  "robot_joint_controller_ecu": "boot = 1.5 s after start; fault = 58 s after start (DTC 0xA00101 sets at 56 s); other_tester = after another tester sent 10 03 (22 F1 86 answers the session type; the bridge's own requests never leave the default session)",
+  "recorded": "2026-12-18, EDS v1.35.0 (bf0c49f), native_sim/native/64, SocketCAN on vcan in a user + network namespace, kernel ISO-TP sockets",
+  "robot_joint_controller_ecu": "boot = 1.5 s after start; fault = 58 s after start (DTC 0xA00101 sets at 56 s; since v1.35.0 the record carries snapshot 0x02 and extended data 0x01); other_tester = after another tester sent 10 03 (22 F1 86 answers the session type; the bridge's own requests never leave the default session)",
   "bms_ecu": "examples/bms_ecu with native_sim_nvs.conf; fault = after the test harness ran routine 0xBBF0 in the extended session (as EDS scripts/e2e_dtc_records.py does). The bridge itself never sends 0x10 or 0x31.",
-  "descriptions": "config/robot_joint_controller_ecu.eds_description.json and test/fixtures/bms_ecu.eds_description.json, codegen --description from the same commit",
+  "descriptions": "config/robot_joint_controller_ecu.eds_description.json and test/fixtures/bms_ecu.eds_description.json, codegen --description 1.35.0 from the same tag",
   "robot_joint_controller_ecu_v1_33_1": "2026-12-12, EDS v1.33.1 (before 0xF186 became a core DID), examples/robot_joint_controller_ecu, native_sim/native/64, SocketCAN on vcan in a user + network namespace, kernel ISO-TP sockets; 1.5 s after start"
  },
  "robot_joint_controller_ecu": [
@@ -75,12 +75,12 @@
   {
    "phase": "fault",
    "request": "1904A00101FF",
-   "response": "5904A001012B"
+   "response": "5904A001012B0102A0037EA000FFFFB9B0"
   },
   {
    "phase": "fault",
    "request": "1906A00101FF",
-   "response": "5906A001012B"
+   "response": "5906A001012B0101"
   },
   {
    "phase": "fault",

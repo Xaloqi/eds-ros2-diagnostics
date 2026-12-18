@@ -255,6 +255,15 @@
       "access": [
         "read"
       ],
+      "description": "uint16 big-endian, 1 mV per bit, like 0xDC01.",
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
       "id": "0xDC02",
       "length": 2,
       "min_session": "default",
@@ -265,6 +274,15 @@
       "access": [
         "read"
       ],
+      "description": "uint16 big-endian, 1 mV per bit, like 0xDC01.",
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
       "id": "0xDC03",
       "length": 2,
       "min_session": "default",
@@ -275,6 +293,15 @@
       "access": [
         "read"
       ],
+      "description": "uint16 big-endian, 1 mV per bit, like 0xDC01.",
+      "encoding": {
+        "byte_order": "big",
+        "length": 2,
+        "offset": 0,
+        "scale": 1,
+        "type": "uint16",
+        "unit": "mV"
+      },
       "id": "0xDC04",
       "length": 2,
       "min_session": "default",
@@ -457,6 +484,11 @@
         "read",
         "write"
       ],
+      "description": "11 ASCII characters (the default is ASCII digits).",
+      "encoding": {
+        "length": 11,
+        "type": "ascii"
+      },
       "id": "0xF187",
       "length": 11,
       "min_session": "extended",
@@ -533,6 +565,11 @@
       "access": [
         "read"
       ],
+      "description": "17 ASCII characters (ISO 3779 VIN field; the default is ASCII text).",
+      "encoding": {
+        "length": 17,
+        "type": "ascii"
+      },
       "id": "0xF190",
       "length": 17,
       "min_session": "default",
@@ -862,13 +899,13 @@
     }
   ],
   "ecu": {
-    "description": "Battery Management System — main controller ECU diagnostics configuration. Generic automotive passenger-car BMS: 96s cell topology, 400V nominal pack, active and passive balancing, dual-path contactor control and isolation monitoring.",
+    "description": "Battery Management System — main controller ECU diagnostics configuration. Generic automotive passenger-car BMS: 96s cell topology, 400V nominal pack, active and passive balancing, dual-path contactor control, isolation monitoring, and ISO 26262 ASIL-D functional safety target.",
     "name": "BMS_MainController",
     "version": "1.0.0"
   },
   "generator": {
     "name": "Xaloqi EDS codegen",
-    "version": "1.34.0"
+    "version": "1.35.0"
   },
   "routines": [
     {

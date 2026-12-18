@@ -245,7 +245,11 @@
       "access": [
         "read"
       ],
-      "description": "8-byte joint controller board serial number",
+      "description": "Joint controller board serial number, 8 ASCII characters",
+      "encoding": {
+        "length": 8,
+        "type": "ascii"
+      },
       "id": "0xF18C",
       "length": 8,
       "min_session": "default",
@@ -256,7 +260,11 @@
       "access": [
         "read"
       ],
-      "description": "17-byte robot serial number (ISO VIN field, repurposed)",
+      "description": "Robot serial number, 17 ASCII characters (ISO VIN field, repurposed)",
+      "encoding": {
+        "length": 17,
+        "type": "ascii"
+      },
       "id": "0xF190",
       "length": 17,
       "min_session": "default",
@@ -302,10 +310,27 @@
     {
       "code": "0xA00101",
       "description": "Axis 0 motor over-temperature (> 85 °C)",
-      "extended_data": [],
+      "extended_data": [
+        {
+          "content": "occurrence_counter",
+          "length": 1,
+          "record_number": "0x01"
+        }
+      ],
       "severity": "check_immediately",
       "severity_byte": "0x81",
-      "snapshots": []
+      "snapshots": [
+        {
+          "data_length": 5,
+          "dids": [
+            "0xA003",
+            "0xA000"
+          ],
+          "name": "joint",
+          "record_number": "0x01",
+          "update": "latest"
+        }
+      ]
     },
     {
       "code": "0xA00103",
@@ -347,7 +372,7 @@
   },
   "generator": {
     "name": "Xaloqi EDS codegen",
-    "version": "1.34.0"
+    "version": "1.35.0"
   },
   "routines": [
     {

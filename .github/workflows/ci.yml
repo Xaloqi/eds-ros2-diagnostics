@@ -5,11 +5,14 @@
 # standard hosted runners (free for a public repository; no paid runner).
 #
 #   unit         colcon build + colcon test, both distros
-#   ecu          builds EDS robot_joint_controller_ecu for native_sim/native/64
-#                at the EDS commit the vendored schema and the example
-#                description come from
+#   ecu          builds EDS robot_joint_controller_ecu, and the three joints of
+#                examples/robot_arm_three_joints, for native_sim/native/64 at the
+#                EDS release the vendored schema and the example descriptions
+#                come from
 #   integration  the node against that ECU on vcan, both distros: fault ->
-#                ERROR, heal -> OK, and the bus-load figure
+#                ERROR, another tester, heal -> WARN, and the bus-load figure
+#   three-joints one node, three ECUs on one vcan, both distros: fault and heal
+#                on one joint
 
 name: CI
 
@@ -23,8 +26,8 @@ permissions:
   contents: read
 
 env:
-  # Must match eds_ros2_diagnostics/eds_ros2_diagnostics/schema/SOURCE.md.
-  EDS_REF: faef895070e5d5f5c28fc86b97c4b2bca4249207
+  # EDS v1.35.0. Must match eds_ros2_diagnostics/eds_ros2_diagnostics/schema/SOURCE.md.
+  EDS_REF: bf0c49fe29c614973a44b29f433d608cb41a7113
 
 jobs:
   unit:
@@ -74,10 +77,29 @@ jobs:
             "-DEXTRA_CONF_FILE=$EX/boards/native_sim/native_sim_socketcan.conf" \
             "-DDTC_OVERLAY_FILE=$EX/boards/native_sim/native_sim_socketcan.overlay"
           test -x build/zephyr/zephyr.exe
+      - name: Build the three joints of examples/robot_arm_three_joints
+        env:
+          ZEPHYR_TOOLCHAIN_VARIANT: host
+        run: |
+          EX="$GITHUB_WORKSPACE/EDS/examples/robot_joint_controller_ecu"
+          for n in 1 2 3; do
+            west build -p always -b native_sim/native/64 -d "build-joint$n" "$EX" -- \
+              -DDIAG_SKIP_CODEGEN=ON \
+              "-DROBOT_JOINT_CONFIG_DIR=$GITHUB_WORKSPACE/EDS/examples/robot_arm_three_joints/joint$n" \
+              "-DEXTRA_CONF_FILE=$EX/boards/native_sim/native_sim_socketcan.conf" \
+              "-DDTC_OVERLAY_FILE=$EX/boards/native_sim/native_sim_socketcan.overlay"
+            test -x "build-joint$n/zephyr/zephyr.exe"
+            cp "build-joint$n/zephyr/zephyr.exe" "joint$n.exe"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: robot-ecu
           path: build/zephyr/zephyr.exe
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: three-joint-ecus
+          path: joint*.exe
           retention-days: 7
 
   integration:
@@ -112,3 +134,36 @@ jobs:
           docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v "$PWD/ecu":/ecu:ro \
             "ros:${{ matrix.distro }}-ros-base" \
             /src/scripts/container_test.sh integration /ecu/zephyr.exe
+
+  three-joints:
+    name: "Three joints on vcan (${{ matrix.distro }})"
+    needs: ecu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: three-joint-ecus
+          path: ecu
+      - name: Load vcan and can-isotp on the host
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          if ! { sudo modprobe vcan && sudo modprobe can-isotp; } 2>/dev/null; then
+            sudo timeout 120 apt-get update -qq
+            sudo timeout 300 apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+            sudo modprobe vcan
+            sudo modprobe can-isotp
+          fi
+          lsmod | grep -E '^(vcan|can_isotp) '
+      - name: Three-joint test in ros:${{ matrix.distro }}-ros-base
+        run: |
+          chmod +x ecu/joint*.exe
+          docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro -v "$PWD/ecu":/ecu:ro \
+            "ros:${{ matrix.distro }}-ros-base" \
+            /src/scripts/container_test.sh three-joints /ecu/joint1.exe /ecu/joint2.exe /ecu/joint3.exe

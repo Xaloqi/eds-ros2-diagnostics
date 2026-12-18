@@ -36,7 +36,7 @@ def test_boot_is_ok_with_no_dtc(robot):
     assert ecu.hardware_id == "RobotJointController@vcan0:0x7E0"
     v = kv(ecu)
     assert v["comm"] == "ok" and v["dtc.count"] == "0" and v["dtc.status_mask"] == "0xAF"
-    assert v["description.generator"] == "Xaloqi EDS codegen 1.34.0"
+    assert v["description.generator"] == "Xaloqi EDS codegen 1.35.0"
     assert tr.sent == ["3E00", "1902AF"]
 
 
@@ -59,8 +59,13 @@ def test_fault_is_error_with_status_keys(robot):
     assert v["status.pendingDTC"] == "false" and v["status.testFailedSinceLastClear"] == "true"
     assert v["severity"] == "check_immediately" and v["severity_byte"] == "0x81"
     assert v["first_seen_utc"] == v["last_change_utc"]
-    # The description gives this DTC no snapshot or extended data: nothing fetched.
-    assert tr.sent == ["1902AF"]
+    # Since v1.35.0 the description gives this DTC snapshot 0x01 and extended data 0x01:
+    # fetched once, on the first sight of the DTC.
+    assert tr.sent == ["1902AF", "1904A00101FF", "1906A00101FF"]
+    assert v["snapshot.0x01.Axis0MotorTemperature"] == "86"
+    assert v["snapshot.0x01.Axis0MotorTemperature.unit"] == "degC"
+    assert v["snapshot.0x01.Axis0Position"] == "-18.000"
+    assert v["extended.0x01.occurrence_counter"] == "1"
 
 
 def test_records_fetched_only_on_change(bms):
@@ -145,8 +150,8 @@ def test_read_did_service_path(robot):
     p, tr = make(robot, recorded(ROBOT, "boot"))
     raw, values = p.read_did(0xF190)
     assert raw.decode() == "XALOQIROBOT000001"
-    # 0xF190 has no encoding in the description (EDS#749): opaque hex bytes.
-    assert values == [("did.RobotSerialNumber", "58 41 4C 4F 51 49 52 4F 42 4F 54 30 30 30 30 30 31")]
+    # Since v1.35.0 the description gives 0xF190 an ascii encoding (EDS#749).
+    assert values == [("did.RobotSerialNumber", "XALOQIROBOT000001")]
     assert tr.sent == ["22F186", "22F190"]       # the session check, then the read
 
 
