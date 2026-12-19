@@ -199,10 +199,19 @@ for the example ECU).
   descriptions with the same request/response pair.
 
 On CAN there is one session per ECU, not one per tester, so the ECU cannot
-tell the bridge's requests from the workshop tester's. A per-tester S3 would
-be a change in EDS (design question for March: [Xaloqi/EDS#757](https://github.com/Xaloqi/EDS/issues/757)). A DoIP ECU in EDS does keep one source
-per connection; the bridge is CAN only in 0.1, but it also pauses on NRC 0x21,
-which that ECU sends to a source that does not own the session.
+tell the bridge's requests from the workshop tester's, and EDS has no per-tester
+S3 on CAN (decided: document it, [Xaloqi/EDS#757](https://github.com/Xaloqi/EDS/issues/757);
+EDS `docs/INTEGRATION_GUIDE.md` §1.5). The pause above is what keeps the bridge
+out of another tester's session. A DoIP ECU in EDS does keep one source per
+connection; the bridge is CAN only in 0.1, but it also pauses on NRC 0x21.
+
+On an ECU that serves CAN and DoIP, a DoIP tester can own the session while the
+bridge is the other source. With **EDS 1.36.0 or newer** that ECU answers the
+bridge's `22 F1 86` (`62 F1 86 03`, no restart of S3), so the bridge pauses with
+`comm: paused_other_tester` and the extended-session message. EDS 1.34.0 and
+1.35.x answered NRC 0x21 to it instead, and the bridge then paused with
+`ECU busy (NRC 0x21): another tester is active, polling paused`; that message
+only appears against those versions.
 
 ## Bus load
 
