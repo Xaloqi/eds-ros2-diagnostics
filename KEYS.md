@@ -31,7 +31,7 @@ Names in `<angle brackets>` come from `eds_description.json`: `<ECU>` is
 | `name` | `<prefix>/<ECU>`, prefix `eds` by default (parameter `status_prefix`). Example: `eds/RobotJointController` |
 | `hardware_id` | `<ECU>@<interface>:<request CAN ID>`. Example: `RobotJointController@can0:0x7E0` |
 | `level` | `WARN` while polling is paused because another tester has the ECU in a non-default session; `STALE` when the last poll got no valid answer; otherwise the highest level of the ECU's listed DTCs; `OK` with none |
-| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` · `ECU does not serve 0xF186: EDS firmware older than v1.34.0` · `ECU in extended session: another tester is active, polling paused` (session named `default`/`programming`/`extended`/`safety system`, or `session 0x<NN>`; `ECU busy (NRC 0x21): another tester is active, polling paused`) |
+| `message` | `no DTC` · `1 DTC: 1 failing` · `3 DTCs: 1 failing, 2 confirmed` · `no response since <utc>` · `ECU does not serve 0xF186: EDS firmware older than v1.34.0` · `ECU in extended session: another tester is active, polling paused` (session named `default`/`programming`/`extended`/`safety system`, or `session 0x<NN>`; `ECU busy (NRC 0x21): another tester is active, polling paused` only against EDS 1.34.0 to 1.35.x on a CAN and DoIP ECU; from EDS 1.36.0 that ECU answers `22 F1 86` and the first message is used) |
 
 | Key | Value |
 |---|---|

@@ -15,6 +15,9 @@ First version.
   non-default session the bridge sends nothing else for S3 + 1 s, so that
   session can time out (`comm: paused_other_tester`, level WARN, new key
   `session`). `~/read_did` is refused meanwhile.
+- Documentation only: an EDS 1.36.0 or newer ECU on CAN and DoIP answers `22 F1 86` while another tester owns the
+  session, so `paused_other_tester` replaces `ECU busy (NRC 0x21)` there (README, KEYS.md). No code change; the NRC 0x21
+  path stays for EDS 1.34.0 to 1.35.x, and `test_busy_nrc_pauses_too` keeps testing it.
 - CI: Humble and Jazzy; integration test against EDS native_sim on vcan.
 - Firmware older than EDS v1.34.0 (no 0xF186): `comm: f186_not_served`, message
   `ECU does not serve 0xF186: EDS firmware older than v1.34.0`, nothing polled;
